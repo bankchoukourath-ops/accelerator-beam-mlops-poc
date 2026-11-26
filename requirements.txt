@@ -1,2 +1,6 @@
 numpy
 scipy
+redis>=5
+mcp<2
+fakeredis
+pytest

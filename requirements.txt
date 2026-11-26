@@ -4,3 +4,4 @@ redis>=5
 mcp<2
 fakeredis
 pytest
+kafka-python>=3

@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka
+  labels:
+    app: kafka
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      containers:
+        - name: kafka
+          image: quay.io/strimzi/kafka:latest-kafka-4.4.0
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              cat > /tmp/server.properties <<EOF
+              process.roles=broker,controller
+              node.id=1
+              controller.quorum.voters=1@localhost:9093
+              listeners=PLAINTEXT://:9092,CONTROLLER://:9093
+              advertised.listeners=PLAINTEXT://kafka:9092
+              controller.listener.names=CONTROLLER
+              listener.security.protocol.map=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+              log.dirs=/var/lib/kafka/data
+              num.partitions=1
+              offsets.topic.replication.factor=1
+              transaction.state.log.replication.factor=1
+              transaction.state.log.min.isr=1
+              EOF
+              /opt/kafka/bin/kafka-storage.sh format -t gGxMxE65Q7etOJz76QAYsg -c /tmp/server.properties --ignore-formatted
+              exec /opt/kafka/bin/kafka-server-start.sh /tmp/server.properties
+          env:
+            - name: KAFKA_HEAP_OPTS
+              value: "-Xms256m -Xmx512m"
+            - name: LOG_DIR
+              value: /tmp/kafka-logs
+          ports:
+            - containerPort: 9092
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+          readinessProbe:
+            tcpSocket:
+              port: 9092
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/kafka/data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+spec:
+  selector:
+    app: kafka
+  ports:
+    - name: kafka
+      port: 9092
+      targetPort: 9092
